@@ -2,6 +2,11 @@ name: Publish pinned Linux client
 on:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths:
+      - release.json
+      - scripts/release_assets.py
+      - .github/workflows/release.yml
   workflow_dispatch:
 permissions:
   contents: write
