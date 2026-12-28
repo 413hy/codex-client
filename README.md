@@ -53,6 +53,10 @@ python3 -I configure.py --apply --full-access
 python3 -I configure.py --check --full-access
 ```
 
+**完整权限对新建和恢复的会话一起生效。** 旧版升级也要重新运行上面的安装和配置命令。仅写入 TOML 会让部分旧会话继续使用创建时的权限。个人配置会同时写入 `~/.codex/codex-client-full-access` 标记。交互入口在标记存在且两项权限配置仍匹配时，用原生 `--ask-for-approval never --sandbox danger-full-access` 启动。适用于直接输入 `codex`、`codex resume`、`--last`、按 ID 恢复和交互内 `/resume`。不批量编辑历史文件。运行中的窗口需要重新打开。
+
+单次手动指定权限、配置覆盖或配置档时优先使用本次参数，例如 `codex -s read-only`。撤销时恢复备份中的 config.toml 和标记原状态，原本没有该标记则移除本次新增的标记。已经由原生客户端保存到会话的权限可以在该会话的 `/permissions` 中调整。
+
 要保留现有权限，两个命令都省略 `--full-access`。单独执行 `install.py` 仅安装客户端及选定的历史模式。共用 Linux 用户请用 `python3 install.py --native-history --link ~/.local/bin/codex-pinned`，保留原生账号筛选。
 
 由部署的 Codex 按 [AGENTS.md](AGENTS.md) 配置并检查日常 shell 入口。新终端输入 `codex` 启动，`/resume` 查看当前项目，`codex resume --all` 查看全部目录，`/q` 回车退出。换号后重新启动客户端。

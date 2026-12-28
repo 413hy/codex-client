@@ -1,5 +1,6 @@
 """Per-terminal local history for the pinned Linux Codex TUI."""
 import asyncio
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -41,6 +42,45 @@ def interactive(args, env):
         elif not arg.startswith("-"):
             return arg not in SKIP
     return True
+
+
+def config_values(path):
+    if sys.version_info >= (3, 11):
+        import tomllib
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    # Python 3.9/3.10 reuse the verified wheel from configure.py, without network I/O.
+    wheel = Path.home() / ".cache/codex-client/tomlkit-0.13.3-py3-none-any.whl"
+    digest = "c89c649d79ee40629a9fda55f8ace8c6a1b42deb912b2a8fd8d942ddadb606b0"
+    if hashlib.sha256(wheel.read_bytes()).hexdigest() != digest:
+        raise ValueError("Unexpected TOML parser")
+    sys.path.insert(0, str(wheel))
+    import tomlkit
+    return tomlkit.parse(path.read_bytes()).unwrap()
+
+
+def session_args(args, home):
+    """Make the personal profile explicit so resume doesn't inherit stale restrictions."""
+    marker = home / "codex-client-full-access"
+    if not marker.is_file() or marker.is_symlink():
+        return args
+    for arg in args:
+        if arg == "--":
+            break
+        if arg.startswith(("-s", "-a", "-p", "-c")) or arg.partition("=")[0] in (
+            "--sandbox", "--ask-for-approval", "--profile", "--config", "--approve-for-me",
+            "--dangerously-bypass-approvals-and-sandbox", "--oss",
+        ):
+            return args
+    try:
+        config = config_values(home / "config.toml")
+    except (OSError, ValueError, ImportError):
+        print("Codex Client: cannot verify permission defaults, using native settings.", file=sys.stderr)
+        return args
+    if (config.get("approval_policy") != "never"
+            or config.get("sandbox_mode") != "danger-full-access"
+            or config.get("profile") or config.get("default_permissions")):
+        return args
+    return ["--ask-for-approval", "never", "--sandbox", "danger-full-access", *args]
 
 
 def discovery(message):
@@ -170,5 +210,5 @@ if __name__ == "__main__":
     argv = sys.argv[1:]
     if sys.stdin.isatty() and sys.stdout.isatty() and interactive(argv, os.environ):
         # An injected -c override here would select embedded mode and skip the socket.
-        launch(argv)
+        launch(session_args(argv, Path.home() / ".codex"))
     os.execv(CODEX, [str(CODEX), "-c", "check_for_update_on_startup=false", *argv])

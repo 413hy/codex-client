@@ -4,7 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from configure import configure, parser_module
+from configure import RESUME, configure, parser_module
+from scripts.local_history import session_args
 
 
 class ProfileTests(unittest.TestCase):
@@ -76,3 +77,34 @@ foo = true
         with self.assertRaises(ValueError):
             self.run_profile()
         self.assertEqual(target.read_bytes(), b"")
+
+    def test_full_access_applies_to_new_and_resumed_sessions(self):
+        self.run_profile()
+        for args in ([], ["resume"], ["resume", "--last", "-C", "/tmp"],
+                     ["resume", "--all"], ["resume", "old-id"], ["fork"]):
+            self.assertEqual(session_args(args, self.home),
+                             ["--ask-for-approval", "never", "--sandbox", "danger-full-access", *args])
+        for args in (["resume", "-s", "read-only"], ["--sandbox=workspace-write"],
+                     ["-sread-only"], ["-a", "on-request"], ["--approve-for-me"],
+                     ["--profile", "custom"], ["-c", "sandbox_mode=read-only"],
+                     ["--ask-for-approval=on-request"]):
+            self.assertEqual(session_args(args, self.home), args)
+
+    def test_upgrade_without_rewriting_config(self):
+        self.run_profile()
+        original = self.path.stat().st_ino
+        (self.home / RESUME).unlink()
+        self.assertEqual(session_args(["resume"], self.home), ["resume"])
+        self.assertEqual(self.run_profile(apply=False), 1)
+        self.assertEqual(self.run_profile(), 0)
+        self.assertEqual(self.path.stat().st_ino, original)
+        self.assertIn("danger-full-access", session_args(["resume"], self.home))
+
+    def test_permission_reduction_is_respected(self):
+        self.run_profile()
+        original = self.path.read_text()
+        for key, value in (("danger-full-access", "read-only"), ("never", "on-request")):
+            self.path.write_text(original.replace(key, value))
+            self.assertEqual(session_args(["resume"], self.home), ["resume"])
+        self.path.unlink()
+        self.assertEqual(session_args(["resume"], self.home), ["resume"])

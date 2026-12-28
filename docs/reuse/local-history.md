@@ -26,3 +26,11 @@
 2026-12-28 复查。现有安装器继续负责客户端和本地历史。根目录 README 和 AGENTS.md 提供从仓库地址开始的部署流程。配置工具读取 `personal-vps.toml`，对照固定版 [Codex 配置定义](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json) 合并指定键。
 
 `configure.py` 复用 [TOML Kit 0.13.3](https://github.com/python-poetry/tomlkit/tree/0.13.3) 的[解析、表格与序列化接口](https://github.com/python-poetry/tomlkit/blob/0.13.3/tomlkit/api.py)，保留原有注释和项目表。该版本使用 [MIT 许可](https://github.com/python-poetry/tomlkit/blob/0.13.3/LICENSE)，支持 Python 3.8 及以上。标准库 tomllib 只读，手工拼接容易重复表头，因此沿用仓库已有的独立 wheel 加载方式。首次使用会下载并校验 PyPI wheel，缓存在当前用户目录，不安装到系统 Python。配置工具测试覆盖合并、备份、重复运行、无权限变动模式、语法错误和软链接保护。完整测试集 8 项通过。
+
+## 旧会话恢复权限
+
+2026-12-28 在 ARM64 VPS 上复查。旧会话的实际回合记录是 workspace-write 且 network_access 为 false。合并个人权限后，新建会话的 `/status` 显示 Full Access，同一入口恢复旧会话仍显示 Workspace (granular)。对照固定版 [TUI 原生启动参数](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/tui/src/startup_orchestration.rs#L51-L62)，显式传入审批和沙箱参数后原会话显示 Full Access。
+
+`configure.py --apply --full-access` 标记个人完整配置，`scripts/local_history.py` 在本地交互启动时核对用户配置并提供原生默认参数。Python 3.11 及以上使用 tomllib，较早版本复用配置工具已校验的 TOML Kit wheel。该功能不调整历史查询协议，也不批量编辑数据库。原生客户端可能在恢复时保存新权限并更新最近打开顺序。
+
+验证了新会话、原先受限的旧会话、按 ID、--last、选择器和 /resume，以及显式只读覆盖。通过已恢复会话所属本地 app-server 的 command/exec 只读检查了本机 SSH 握手、Telegram API 的 HTTPS 连接和 systemd 服务状态。没有测试具体业务目标的远程登录、发送 Telegram 消息、重启服务或请求模型。11 项单元测试通过。

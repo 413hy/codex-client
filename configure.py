@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+RESUME = "codex-client-full-access"
 PROFILE = Path(__file__).resolve().with_name("personal-vps.toml")
 URL = ("https://files.pythonhosted.org/packages/bd/75/"
        "8539d011f6be8e29f339c42e633aae3cb73bffa95dd0f9adec09b9c58e85/"
@@ -69,6 +70,12 @@ def configure(home, toml, full_access, apply):
         raise ValueError("Resolve the config.toml symlink before merging this profile")
     original = path.read_bytes() if path.exists() else None
     content, changes = merge(toml, original or b"", full_access)
+    config_changed = bool(changes)
+    marker = home / RESUME
+    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
+        raise ValueError("Unexpected Codex Client permission marker")
+    if full_access and not marker.exists():
+        changes.append("full access on resume")
     if not changes:
         print("Profile matches:", path)
         return 0
@@ -79,6 +86,8 @@ def configure(home, toml, full_access, apply):
     backups = home / "backups"
     backups.mkdir(mode=0o700, exist_ok=True)
     backup = Path(tempfile.mkdtemp(prefix="personal-vps-", dir=backups))
+    if marker.exists():
+        (backup / RESUME).write_bytes(marker.read_bytes())
     if original is not None:
         (backup / "config.toml").write_bytes(original)
     else:
@@ -89,7 +98,10 @@ def configure(home, toml, full_access, apply):
         tmp.chmod(0o600)
         if path.is_symlink() or (path.read_bytes() if path.exists() else None) != original:
             raise RuntimeError("Configuration changed during merge. Rerun against the new file.")
-        tmp.replace(path)
+        if config_changed:
+            tmp.replace(path)
+        if full_access and not marker.exists():
+            marker.touch(mode=0o600, exist_ok=False)
     print("Configuration backup:", backup)
     return 0
 
@@ -100,7 +112,7 @@ def main():
     mode.add_argument("--check", action="store_true", help="Report mismatched keys without writing config")
     mode.add_argument("--apply", action="store_true", help="Back up and atomically merge config")
     parser.add_argument("--full-access", action="store_true",
-                        help="Disable command approvals and sandbox restrictions for this Linux user")
+                        help="Use full access for new and resumed interactive sessions")
     args = parser.parse_args()
     home = Path.home() / ".codex"
     if Path(os.getenv("CODEX_HOME") or home).resolve() != home.resolve():
