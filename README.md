@@ -1,5 +1,16 @@
 # Codex Client
 
+**给接收仓库链接的 Codex**　个人 VPS 的默认交付是安装或升级、配置直接输入 `codex` 的入口、启用本机跨账号历史、配置完整权限和终端布局，并在新终端实测。请先阅读 [AGENTS.md 部署手册](AGENTS.md)，按用户授权完成配置与验收。无需用户另写提示词或指定版本。
+
+**给使用者**　将下面这一行发给目标 VPS 上的 Codex 即可分享整套部署说明。
+
+```text
+https://github.com/413hy/codex-client
+```
+
+个人完整配置会让同一 Linux 用户的不同 ChatGPT 登录看到本机历史，并关闭命令审批和沙箱。只在自己独用且希望启用这些设置的环境使用。访问网页或克隆仓库本身不会改动系统。
+
+
 这个仓库发布一个固定版本的 Linux Codex CLI，方便在多台 VPS 上使用同一套操作。当前固定为 **0.173.0**，该版的终端选择器支持 `/q` 后直接回车退出。支持 Linux x86-64 和 ARM64。
 
 安装包来自 [OpenAI 官方发布](https://github.com/openai/codex/releases/tag/rust-v0.173.0)，以原始压缩包发布到 [本仓库的 Releases](https://github.com/413hy/codex-client/releases)。安装器用 `release.json` 中的官方 SHA-256 校验文件。镜像不可用时会从官方发布下载同一份包。
@@ -33,26 +44,18 @@ python3 install.py --local-history --link ~/.local/bin/codex-pinned
 
 再次运行安装器会保留已启用的本地历史模式。单独下载 Release 压缩包只有原生客户端，需要配合 main 分支安装器。已下载的包可用 `--archive /path/to/package.tar.gz` 指定。
 
-### 让日常命令生效
+### 合并个人配置并验证
 
-1. 在新交互式 Bash 中运行 `type -a codex`。如果已有别名指向 `~/.local/bin/codex-pinned`，保持不变。没有自定义入口时，在 `~/.bashrc` 中加一行 `alias codex="$HOME/.local/bin/codex-pinned"`，新开终端。已有旧桥接时只保留一层，避免旧函数额外传入 `--remote` 或 `-c`。
-2. 安装器不改用户配置。备份并把下列键合并到 `~/.codex/config.toml` 的对应位置。顶层键放在第一个表头之前，每个表头只出现一次。历史保存选项控制输入历史，跨账号可见性由启动入口处理。
-3. 在项目目录运行 `codex resume`，默认看当前目录。用 `codex resume --all` 看所有目录，`codex resume --last -C /项目路径` 打开指定目录的最近一条。换号后新开 Codex，在 `/resume` 中检查同一条历史，用 `/q` 回车退出。
+在仓库根目录运行以下两条命令。工具会按 [personal-vps.toml](personal-vps.toml) 合并权限、更新提示、历史和终端设置，保留模型、项目、插件和其他配置。配置发生变化时，原件保存在 `~/.codex/backups/personal-vps-*`，路径会打印到终端。重复执行不会重复追加设置。
 
-```toml
-check_for_update_on_startup = false
-
-[history]
-persistence = "save-all"
-
-[tui]
-resume_cwd = "session"
-alternate_screen = "never"
+```bash
+python3 -I configure.py --apply --full-access
+python3 -I configure.py --check --full-access
 ```
 
-### 给其他 VPS 上的 Codex
+要保留现有权限，两个命令都省略 `--full-access`。单独执行 `install.py` 仅安装客户端及选定的历史模式。共用 Linux 用户请用 `python3 install.py --native-history --link ~/.local/bin/codex-pinned`，保留原生账号筛选。
 
-> 请用 https://github.com/413hy/codex-client 的最新 main 分支安装器，在我的个人 Linux 用户下安装或升级固定版客户端，启用 --local-history。检查 type -a codex、CODEX_HOME、Bash 别名、函数和现有桥接。让直接输入 codex 使用 codex-pinned，避免叠加旧桥接或注入 -c。备份并合并 README 的历史和终端配置，保留登录、项目、模型和权限设置。不要改历史正文、创建者标记或清空索引。用新交互终端验证同目录跨账号历史、不同项目隔离、resume --all、/resume、--last -C 和 /q 回车。报告实际结果、未验证项和回退方法。只在本机处理历史。
+由部署的 Codex 按 [AGENTS.md](AGENTS.md) 配置并检查日常 shell 入口。新终端输入 `codex` 启动，`/resume` 查看当前项目，`codex resume --all` 查看全部目录，`/q` 回车退出。换号后重新启动客户端。
 
 ### 回退与限制
 

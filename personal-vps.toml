@@ -1,0 +1,13 @@
+# Full access applies only when configure.py is given --full-access.
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+check_for_update_on_startup = false
+
+[history]
+persistence = "save-all"
+
+[tui]
+resume_cwd = "session"
+session_picker_view = "comfortable"
+alternate_screen = "never"
+raw_output_mode = true

@@ -20,3 +20,9 @@
 - 4 个目录的真实伪终端选择器各显示 2、2、4、5 条，原来空白的目录显示 2 条。用隐藏会话的正文片段搜索由 0 条变为 1 条。验证了 `/resume`、`resume --last -C`、`resume --all` 跨项目按保存目录恢复及 `/q` 回车退出。
 - 核对了所有原始会话 ID、创建标记、目录与原正文的哈希，SQLite 状态库 quick_check 正常。测试期间保留当前登录，实际打开了其他创建身份的记录。未执行登出再登录或付费模型请求。没有在 x86-64 上实测交互。
 - 安装器在独立前缀验证了首次安装、升级保留模式、显式恢复原生和重新启用。运行 `python3 -m unittest discover -s tests -v` 验证请求范围、原样透传、命令分流和重装策略。升级客户端后需重新验证上述终端交互与服务协议。
+
+## 个人 VPS 配置合并
+
+2026-12-28 复查。现有安装器继续负责客户端和本地历史。根目录 README 和 AGENTS.md 提供从仓库地址开始的部署流程。配置工具读取 `personal-vps.toml`，对照固定版 [Codex 配置定义](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/config.schema.json) 合并指定键。
+
+`configure.py` 复用 [TOML Kit 0.13.3](https://github.com/python-poetry/tomlkit/tree/0.13.3) 的[解析、表格与序列化接口](https://github.com/python-poetry/tomlkit/blob/0.13.3/tomlkit/api.py)，保留原有注释和项目表。该版本使用 [MIT 许可](https://github.com/python-poetry/tomlkit/blob/0.13.3/LICENSE)，支持 Python 3.8 及以上。标准库 tomllib 只读，手工拼接容易重复表头，因此沿用仓库已有的独立 wheel 加载方式。首次使用会下载并校验 PyPI wheel，缓存在当前用户目录，不安装到系统 Python。配置工具测试覆盖合并、备份、重复运行、无权限变动模式、语法错误和软链接保护。完整测试集 8 项通过。
